@@ -1362,7 +1362,7 @@ stopSpectating = function(forced)
     end
 
     if IsValid(lastSpecEnt) then
-        specEnt:SetNoDraw(false)
+        lastSpecEnt:SetNoDraw(false)
     end
 
     RunConsoleCommand("FSpectate_StopSpectating")
