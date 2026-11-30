@@ -1309,6 +1309,10 @@ Spectate a player
 local function startSpectate(um)
     canExitSpectate = net.ReadBool()
     isRoaming = net.ReadBool()
+    if IsValid(lastSpecEnt) then
+        lastSpecEnt:SetNoDraw(false)
+    end
+
     specEnt = net.ReadEntity()
     specEnt = IsValid(specEnt) and specEnt or nil
     if isRoaming then startFreeRoam() end
@@ -1356,6 +1360,11 @@ stopSpectating = function(forced)
     if IsValid(specEnt) then
         specEnt:SetNoDraw(false)
     end
+
+    if IsValid(lastSpecEnt) then
+        specEnt:SetNoDraw(false)
+    end
+
     RunConsoleCommand("FSpectate_StopSpectating")
     thirdperson = false
     isSpectating = false
