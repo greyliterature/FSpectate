@@ -96,6 +96,9 @@ net.Receive("FSpectateTarget", function(_, ply)
 end)
 
 local function TPToPos(ply, cmd, args)
+    local canTeleport = hook.Run("FSpectate_canTeleport", ply)
+    if canTeleport == false then return end
+
     CAMI.PlayerHasAccess(ply, "FSpectateTeleport", function(b, _)
         if not b then ply:ChatPrint("No Access!") return end
 
