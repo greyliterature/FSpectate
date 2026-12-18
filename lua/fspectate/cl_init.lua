@@ -1416,8 +1416,8 @@ net.Receive("FSpectateNetworkPlayerInputs", function()
         local key = net.ReadUInt(9)
         local isDown = net.ReadBool()
         local isMouse = ShiftedToMouse[key] ~= nil
-        print(key .. " was " .. ((isDown == true and "pressed ") or "released ") .. "this tick , MOUSE: " .. tostring(isMouse))
-        print("pressed" .. ((isMouse == false and "Keys") or "Mouse"))
+        --print(key .. " was " .. ((isDown == true and "pressed ") or "released ") .. "this tick , MOUSE: " .. tostring(isMouse))
+        --print("pressed" .. ((isMouse == false and "Keys") or "Mouse"))
         ply["pressed" .. ((isMouse == false and "Keys") or "Mouse")][key] = isDown
     end
 end)
@@ -1429,7 +1429,6 @@ local keysLastTick = {}
 local keysChangedThisTick = {}
 -- this is still within 8 bits (255 > 159 + 7)
 ---- 
-print(KEY_XSTICK2_UP, "WAAA")
 hook.Add("Tick", "FSpectateTrackInputs_key", function()
     if (isSpectating == true and LocalPlayer():Alive() == false) or gui.IsConsoleVisible() then
         net.Start("FSpectateSendInputs")
@@ -1443,12 +1442,12 @@ hook.Add("Tick", "FSpectateTrackInputs_key", function()
         local keyDown = input.IsKeyDown(key)
         local wasKeyDown = (keysLastTick[key] == true and true) or false
         if wasKeyDown == true and keyDown == false then -- Key Released
-            print("Key released: " .. key)
+            --print("Key released: " .. key)
             keysChangedThisTick[key] = false
             keysWereChangedThisTick = true
         elseif wasKeyDown == false and keyDown == true then
             -- Key Pressed
-            print("Key pressed: " .. key)
+            --print("Key pressed: " .. key)
             keysChangedThisTick[key] = true
             keysWereChangedThisTick = true
         else -- it wasn't changed at all, so we remove it so it isn't batched
@@ -1464,12 +1463,12 @@ hook.Add("Tick", "FSpectateTrackInputs_key", function()
         local keyDown = input.IsMouseDown(truekey)
         local wasKeyDown = (keysLastTick[key] == true and true) or false
         if wasKeyDown == true and keyDown == false then -- Key Released
-            print("Key released: " .. key)
+            --print("Key released: " .. key)
             keysChangedThisTick[key] = false
             keysWereChangedThisTick = true
         elseif wasKeyDown == false and keyDown == true then
             -- Key Pressed
-            print("Key pressed: " .. key)
+            --print("Key pressed: " .. key)
             keysChangedThisTick[key] = true
             keysWereChangedThisTick = true
         else -- it wasn't changed at all, so we remove it so it isn't batched
@@ -1488,15 +1487,15 @@ hook.Add("Tick", "FSpectateTrackInputs_key", function()
     -- Anyway, changing multiple keys per tick theoretically is rare (66 tick is a 0.015 ms window, 128 tick 0.0078), so
     -- the batched input should usually be only 1 key per tick.
     net.WriteUInt(numKeysChanged, 4)
-    print("Num keys changed this tick: " .. numKeysChanged)
+    --print("Num keys changed this tick: " .. numKeysChanged)
     for key, isDown in pairs(keysChangedThisTick) do
-        print(key .. " was " .. ((isDown == true and "pressed ") or "released ") .. "this tick: ")
+        --print(key .. " was " .. ((isDown == true and "pressed ") or "released ") .. "this tick: ")
         -- 8 bits (max 255), because KEY_LAST (0) - KEY_XSTICK2_UP (159), cannot be captured by 7 bits (max 127)
         net.WriteUInt(key, 9)
         net.WriteBool(isDown)
     end
 
     local cost = numKeysChanged * 8 + (1 * numKeysChanged) -- overhead of the 8 bits sent per key, and the bool also sent per key
-    print("Theoretical cost: " .. cost .. " bits")
+    --print("Theoretical cost: " .. cost .. " bits")
     net.SendToServer()
 end)
