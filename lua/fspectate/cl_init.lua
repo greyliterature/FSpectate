@@ -1374,24 +1374,53 @@ net.Receive("FSpectateForceUnspectate", function() stopSpectating(true) end)
 /*---------------------------------------------------------------------------
 Recieve inputs of other players from server
 ---------------------------------------------------------------------------*/
+-- translation of mouse enums for efficientsy
+---- We send a uint of 8 (max 255) for our keys netmessage, but KEY_XSTICKUP is only (157), so we can jam some mousekey info inside of the key netmessage.
+---- Alternatively, we could send mouse and key input separately, but that is more complex.
+local MOUSE_LEFT_SHIFTED = KEY_XSTICK2_UP + 1
+local MOUSE_RIGHT_SHIFTED = KEY_XSTICK2_UP + 2
+local MOUSE_MIDDLE_SHIFTED = KEY_XSTICK2_UP + 3
+local MOUSE_4_SHIFTED = KEY_XSTICK2_UP + 4
+local MOUSE_5_SHIFTED = KEY_XSTICK2_UP + 5
+local MOUSE_WHEEL_UP_SHIFTED = KEY_XSTICK2_UP + 6
+local MOUSE_WHEEL_DOWN_SHIFTED = KEY_XSTICK2_UP + 7
+local MouseToShifted = {
+    [MOUSE_LEFT] = MOUSE_LEFT_SHIFTED,
+    [MOUSE_RIGHT] = MOUSE_RIGHT_SHIFTED,
+    [MOUSE_MIDDLE] = MOUSE_MIDDLE_SHIFTED,
+    [MOUSE_4] = MOUSE_4_SHIFTED,
+    [MOUSE_5] = MOUSE_5_SHIFTED,
+    [MOUSE_WHEEL_UP] = MOUSE_WHEEL_UP_SHIFTED,
+    [MOUSE_WHEEL_DOWN] = MOUSE_WHEEL_DOWN_SHIFTED,
+}
+
+local ShiftedToMouse = {}
+for mouse, shifted in pairs(MouseToShifted) do
+    ShiftedToMouse[shifted] = mouse
+end
+
 net.Receive("FSpectateNetworkPlayerInputs", function()
     local ply = net.ReadPlayer()
     if not IsValid(ply) then return end
-    if ply == LocalPlayer() then return end
+    --if ply == LocalPlayer() then return end
     local clearKeys = net.ReadBool()
     if clearKeys == true then
         ply["pressedKeys"] = {}
+        ply["pressedMouse"] = {}
         return
     end
 
     local numKeysChanged = net.ReadUInt(4)
     net.WriteUInt(numKeysChanged, 4)
     ply["pressedKeys"] = ply["pressedKeys"] or {}
+    ply["pressedMouse"] = ply["pressedMouse"] or {}
     for i = 1, numKeysChanged do
-        local key = net.ReadUInt(8)
+        local key = net.ReadUInt(9)
         local isDown = net.ReadBool()
-        print(key .. " was " .. ((isDown == true and "pressed ") or "released ") .. "this tick")
-        ply["pressedKeys"][key] = isDown
+        local isMouse = ShiftedToMouse[key] ~= nil
+        print(key .. " was " .. ((isDown == true and "pressed ") or "released ") .. "this tick , MOUSE: " .. tostring(isMouse))
+        print("pressed" .. ((isMouse == false and "Keys") or "Mouse"))
+        ply["pressed" .. ((isMouse == false and "Keys") or "Mouse")][key] = isDown
     end
 end)
 
@@ -1400,17 +1429,41 @@ Send inputs of localplayer to server
 ---------------------------------------------------------------------------*/
 local keysLastTick = {}
 local keysChangedThisTick = {}
-hook.Add("Tick", "FSpectateTrackInputs", function(ply, ucmd)
+-- this is still within 8 bits (255 > 159 + 7)
+---- 
+print(KEY_XSTICK2_UP, "WAAA")
+hook.Add("Tick", "FSpectateTrackInputs_key", function()
     if (isSpectating == true and LocalPlayer():Alive() == false) or gui.IsConsoleVisible() then
         net.Start("FSpectateSendInputs")
-        net.WriteBool(true)
+        net.WriteBool(true) -- clear keys?
         net.SendToServer()
         return
     end
 
     local keysWereChangedThisTick = false
-    for key = KEY_FIRST, KEY_LAST do
-        local keyDown = input.IsButtonDown(key)
+    for key = KEY_FIRST, KEY_XSTICK2_UP do
+        local keyDown = input.IsKeyDown(key)
+        local wasKeyDown = (keysLastTick[key] == true and true) or false
+        if wasKeyDown == true and keyDown == false then -- Key Released
+            print("Key released: " .. key)
+            keysChangedThisTick[key] = false
+            keysWereChangedThisTick = true
+        elseif wasKeyDown == false and keyDown == true then
+            -- Key Pressed
+            print("Key pressed: " .. key)
+            keysChangedThisTick[key] = true
+            keysWereChangedThisTick = true
+        else -- it wasn't changed at all, so we remove it so it isn't batched
+            keysChangedThisTick[key] = nil
+        end
+
+        keysLastTick[key] = keyDown
+    end
+
+    local KEY_MOUSE_LAST = MOUSE_WHEEL_DOWN_SHIFTED -- now our final key is MOUSE_WHEELDOWN_SHIFTED, not KEY_XSTICK2_UP
+    for key = KEY_XSTICK2_UP + 1, KEY_MOUSE_LAST do -- now do the same thing, but with the bit packing trick this time for mouse input
+        local truekey = ShiftedToMouse[key]
+        local keyDown = input.IsMouseDown(truekey)
         local wasKeyDown = (keysLastTick[key] == true and true) or false
         if wasKeyDown == true and keyDown == false then -- Key Released
             print("Key released: " .. key)
@@ -1430,18 +1483,18 @@ hook.Add("Tick", "FSpectateTrackInputs", function(ply, ucmd)
 
     if keysWereChangedThisTick == false then return end
     net.Start("FSpectateSendInputs")
-    net.WriteBool(false)
+    net.WriteBool(false) -- clear keys?
     local numKeysChanged = table.Count(keysChangedThisTick)
     -- We send 4 bits = max 15 for the amount of keys that were changed this tick.
     -- Reasoning: I am testing at host_timescale 0.5 and it is difficult to have more than even 5 changed in the last tick.
     -- Anyway, changing multiple keys per tick theoretically is rare (66 tick is a 0.015 ms window, 128 tick 0.0078), so
-    -- the batch should usually be only 1 key per tick.
+    -- the batched input should usually be only 1 key per tick.
     net.WriteUInt(numKeysChanged, 4)
     print("Num keys changed this tick: " .. numKeysChanged)
     for key, isDown in pairs(keysChangedThisTick) do
         print(key .. " was " .. ((isDown == true and "pressed ") or "released ") .. "this tick: ")
         -- 8 bits (max 255), because KEY_LAST (0) - KEY_XSTICK2_UP (159), cannot be captured by 7 bits (max 127)
-        net.WriteUInt(key, 8)
+        net.WriteUInt(key, 9)
         net.WriteBool(isDown)
     end
 
