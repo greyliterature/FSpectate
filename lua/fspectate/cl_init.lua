@@ -1495,7 +1495,7 @@ hook.Add("Tick", "FSpectateTrackInputs_key", function()
         net.WriteBool(isDown)
     end
 
-    local cost = numKeysChanged * 8 + (1 * numKeysChanged) -- overhead of the 8 bits sent per key, and the bool also sent per key
+    --local cost = numKeysChanged * 8 + (1 * numKeysChanged) -- overhead of the 8 bits sent per key, and the bool also sent per key
     --print("Theoretical cost: " .. cost .. " bits")
     net.SendToServer()
 end)
