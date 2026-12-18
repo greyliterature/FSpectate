@@ -1193,9 +1193,7 @@ local function drawInputs()
     local MouseOffsetX = ScreenScale(250)
     local MouseOffsetY = 0
     for key, data in pairs(KeyboardInputs) do
-        local chunk = math.floor(data.input / 32) + 1
-        if not specEnt["pressedKeys" .. chunk] then continue end
-        local IsKeyDown = bit.band(specEnt["pressedKeys" .. chunk], bit.lshift(1, data.input % 32)) ~= 0
+        local IsKeyDown = specEnt["pressedKeys"][data.input] == true
         surface.SetDrawColor(IsKeyDown and White or Black)
         surface.DrawRect(ScreenScale(OriginX + (data.positionx * fspectate_showinputs_percentsizeValue)), ScreenScale(OriginY + (data.positiony * fspectate_showinputs_percentsizeValue)), ScreenScale(data.keysize * fspectate_showinputs_percentsizeValue), ScreenScale(100 * fspectate_showinputs_percentsizeValue))
         surface.SetDrawColor((IsKeyDown and Black) or White)
@@ -1206,9 +1204,8 @@ local function drawInputs()
     end
 
     for button, data in pairs(MouseInputs) do
-        local chunk = math.floor(data.input / 32) + 1
-        if not specEnt["pressedMouseButtons" .. chunk] then continue end
-        local IsKeyDown = bit.band(specEnt["pressedMouseButtons" .. chunk], bit.lshift(1, data.input % 32)) ~= 0
+        local UpShiftedMouse = MouseToShifted[data.input]
+        local IsKeyDown = specEnt["pressedMouse"][UpShiftedMouse] == true
         surface.SetDrawColor((IsKeyDown and White) or Black)
         surface.DrawRect(ScreenScale(OriginX + MouseOffsetX * fspectate_showinputs_percentsizeValue + (data.positionx * fspectate_showinputs_percentsizeValue)), ScreenScale(OriginY + MouseOffsetY * fspectate_showinputs_percentsizeValue + (data.positiony * fspectate_showinputs_percentsizeValue)), ScreenScale(data.keysize * fspectate_showinputs_percentsizeValue), ScreenScale(100 * fspectate_showinputs_percentsizeValue))
         surface.SetDrawColor((IsKeyDown and Black) or White)
@@ -1218,7 +1215,6 @@ local function drawInputs()
         draw.DrawText(button, "KeyboardFont", ScreenScale(OriginX + MouseOffsetX * fspectate_showinputs_percentsizeValue + (data.positionx * fspectate_showinputs_percentsizeValue) + (data.keysize * fspectate_showinputs_percentsizeValue / 2)), ScreenScale(OriginY + MouseOffsetY * fspectate_showinputs_percentsizeValue + (data.positiony * fspectate_showinputs_percentsizeValue) + (50 * fspectate_showinputs_percentsizeValue)) - (Height / 2), (IsKeyDown and Black) or White, TEXT_ALIGN_CENTER)
     end
 end
-
 
 /*---------------------------------------------------------------------------
 Draw help on the screen
