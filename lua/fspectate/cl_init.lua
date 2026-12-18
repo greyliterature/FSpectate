@@ -1378,6 +1378,12 @@ net.Receive("FSpectateNetworkPlayerInputs", function()
     local ply = net.ReadPlayer()
     if not IsValid(ply) then return end
     if ply == LocalPlayer() then return end
+    local clearKeys = net.ReadBool()
+    if clearKeys == true then
+        ply["pressedKeys"] = {}
+        return
+    end
+
     local numKeysChanged = net.ReadUInt(4)
     net.WriteUInt(numKeysChanged, 4)
     ply["pressedKeys"] = ply["pressedKeys"] or {}
