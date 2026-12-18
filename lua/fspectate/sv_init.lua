@@ -258,7 +258,7 @@ net.Receive("FSpectateSendInputs", function(len, ply)
         for i = 1, numKeysChanged do
             local key = net.ReadUInt(9)
             local isDown = net.ReadBool()
-            print(key .. " was " .. ((isDown == true and "pressed ") or "released ") .. "this tick")
+            --print(key .. " was " .. ((isDown == true and "pressed ") or "released ") .. "this tick")
             net.WriteUInt(key, 9)
             net.WriteBool(isDown)
         end
