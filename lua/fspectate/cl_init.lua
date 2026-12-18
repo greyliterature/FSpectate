@@ -1429,7 +1429,7 @@ local keysLastTick = {}
 local keysChangedThisTick = {}
 -- this is still within 8 bits (255 > 159 + 7)
 ---- 
-hook.Add("Tick", "FSpectateTrackInputs_key", function()
+hook.Add("Tick", "FSpectateTrackInputs", function()
     if (isSpectating == true and LocalPlayer():Alive() == false) or gui.IsConsoleVisible() then
         net.Start("FSpectateSendInputs")
         net.WriteBool(true) -- clear keys?
