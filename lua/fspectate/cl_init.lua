@@ -1395,8 +1395,13 @@ Send inputs of localplayer to server
 local keysLastTick = {}
 local keysChangedThisTick = {}
 hook.Add("Tick", "FSpectateTrackInputs", function(ply, ucmd)
-    if isSpectating == true and LocalPlayer():Alive() == false then return end
-    if gui.IsConsoleVisible() then return end
+    if (isSpectating == true and LocalPlayer():Alive() == false) or gui.IsConsoleVisible() then
+        net.Start("FSpectateSendInputs")
+        net.WriteBool(true)
+        net.SendToServer()
+        return
+    end
+
     local keysWereChangedThisTick = false
     for key = KEY_FIRST, KEY_LAST do
         local keyDown = input.IsButtonDown(key)
@@ -1419,6 +1424,7 @@ hook.Add("Tick", "FSpectateTrackInputs", function(ply, ucmd)
 
     if keysWereChangedThisTick == false then return end
     net.Start("FSpectateSendInputs")
+    net.WriteBool(false)
     local numKeysChanged = table.Count(keysChangedThisTick)
     -- We send 4 bits = max 15 for the amount of keys that were changed this tick.
     -- Reasoning: I am testing at host_timescale 0.5 and it is difficult to have more than even 5 changed in the last tick.
