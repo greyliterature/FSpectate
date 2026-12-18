@@ -1218,6 +1218,7 @@ local function drawInputs()
     local MouseOffsetX = ScreenScale(250)
     local MouseOffsetY = 0
     for key, data in pairs(KeyboardInputs) do
+        if not specEnt["pressedKeys"] then break end
         local IsKeyDown = specEnt["pressedKeys"][data.input] == true
         surface.SetDrawColor(IsKeyDown and White or Black)
         surface.DrawRect(ScreenScale(OriginX + (data.positionx * fspectate_showinputs_percentsizeValue)), ScreenScale(OriginY + (data.positiony * fspectate_showinputs_percentsizeValue)), ScreenScale(data.keysize * fspectate_showinputs_percentsizeValue), ScreenScale(100 * fspectate_showinputs_percentsizeValue))
@@ -1229,6 +1230,7 @@ local function drawInputs()
     end
 
     for button, data in pairs(MouseInputs) do
+        if not specEnt["pressedMouse"] then break end
         local UpShiftedMouse = MouseToShifted[data.input]
         local IsKeyDown = specEnt["pressedMouse"][UpShiftedMouse] == true
         surface.SetDrawColor((IsKeyDown and White) or Black)
