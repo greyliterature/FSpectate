@@ -484,6 +484,31 @@ end
 drawInputs
 Draw spectated player's inputs on screen
 ---------------------------------------------------------------------------*/
+-- translation of mouse enums for efficientsy
+---- We send a uint of 8 (max 255) for our keys netmessage, but KEY_XSTICKUP is only (157), so we can jam some mousekey info inside of the key netmessage.
+---- Alternatively, we could send mouse and key input separately, but that is more complex.
+local MOUSE_LEFT_SHIFTED = KEY_XSTICK2_UP + 1
+local MOUSE_RIGHT_SHIFTED = KEY_XSTICK2_UP + 2
+local MOUSE_MIDDLE_SHIFTED = KEY_XSTICK2_UP + 3
+local MOUSE_4_SHIFTED = KEY_XSTICK2_UP + 4
+local MOUSE_5_SHIFTED = KEY_XSTICK2_UP + 5
+local MOUSE_WHEEL_UP_SHIFTED = KEY_XSTICK2_UP + 6
+local MOUSE_WHEEL_DOWN_SHIFTED = KEY_XSTICK2_UP + 7
+local MouseToShifted = {
+    [MOUSE_LEFT] = MOUSE_LEFT_SHIFTED,
+    [MOUSE_RIGHT] = MOUSE_RIGHT_SHIFTED,
+    [MOUSE_MIDDLE] = MOUSE_MIDDLE_SHIFTED,
+    [MOUSE_4] = MOUSE_4_SHIFTED,
+    [MOUSE_5] = MOUSE_5_SHIFTED,
+    [MOUSE_WHEEL_UP] = MOUSE_WHEEL_UP_SHIFTED,
+    [MOUSE_WHEEL_DOWN] = MOUSE_WHEEL_DOWN_SHIFTED,
+}
+
+local ShiftedToMouse = {}
+for mouse, shifted in pairs(MouseToShifted) do
+    ShiftedToMouse[shifted] = mouse
+end
+
 CreateClientConVar("fspectate_showinputs_positionx", "50", true, false)
 local fspectate_showinputs_positionxValue = GetConVar("fspectate_showinputs_positionx"):GetFloat()
 cvars.AddChangeCallback("fspectate_showinputs_positionx", function(convar, oldValue, newValue)
@@ -1370,31 +1395,6 @@ net.Receive("FSpectateForceUnspectate", function() stopSpectating(true) end)
 /*---------------------------------------------------------------------------
 Recieve inputs of other players from server
 ---------------------------------------------------------------------------*/
--- translation of mouse enums for efficientsy
----- We send a uint of 8 (max 255) for our keys netmessage, but KEY_XSTICKUP is only (157), so we can jam some mousekey info inside of the key netmessage.
----- Alternatively, we could send mouse and key input separately, but that is more complex.
-local MOUSE_LEFT_SHIFTED = KEY_XSTICK2_UP + 1
-local MOUSE_RIGHT_SHIFTED = KEY_XSTICK2_UP + 2
-local MOUSE_MIDDLE_SHIFTED = KEY_XSTICK2_UP + 3
-local MOUSE_4_SHIFTED = KEY_XSTICK2_UP + 4
-local MOUSE_5_SHIFTED = KEY_XSTICK2_UP + 5
-local MOUSE_WHEEL_UP_SHIFTED = KEY_XSTICK2_UP + 6
-local MOUSE_WHEEL_DOWN_SHIFTED = KEY_XSTICK2_UP + 7
-local MouseToShifted = {
-    [MOUSE_LEFT] = MOUSE_LEFT_SHIFTED,
-    [MOUSE_RIGHT] = MOUSE_RIGHT_SHIFTED,
-    [MOUSE_MIDDLE] = MOUSE_MIDDLE_SHIFTED,
-    [MOUSE_4] = MOUSE_4_SHIFTED,
-    [MOUSE_5] = MOUSE_5_SHIFTED,
-    [MOUSE_WHEEL_UP] = MOUSE_WHEEL_UP_SHIFTED,
-    [MOUSE_WHEEL_DOWN] = MOUSE_WHEEL_DOWN_SHIFTED,
-}
-
-local ShiftedToMouse = {}
-for mouse, shifted in pairs(MouseToShifted) do
-    ShiftedToMouse[shifted] = mouse
-end
-
 net.Receive("FSpectateNetworkPlayerInputs", function()
     local ply = net.ReadPlayer()
     if not IsValid(ply) then return end
