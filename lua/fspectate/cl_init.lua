@@ -1378,62 +1378,62 @@ net.Receive("FSpectateNetworkPlayerInputs", function()
     local ply = net.ReadPlayer()
     if not IsValid(ply) then return end
     if ply == LocalPlayer() then return end
-    local numKeysPressed = net.ReadUInt(7)
-    local keyChunksAmount = math.floor(KEY_LAST / 32) + 1 -- uint32 isnt precise enough for a large bitflag, KEY_LAST (107) has to be made into 4 bitflags 
-    for chunk = 1, keyChunksAmount do
-        ply["pressedKeys" .. chunk] = 0
-    end
-
-    for i = 1, numKeysPressed do
+    local numKeysChanged = net.ReadUInt(4)
+    net.WriteUInt(numKeysChanged, 4)
+    ply["pressedKeys"] = ply["pressedKeys"] or {}
+    for i = 1, numKeysChanged do
         local key = net.ReadUInt(8)
-        local chunk = math.floor(key / 32) + 1
-        ply["pressedKeys" .. chunk] = bit.bor(ply["pressedKeys" .. chunk], bit.lshift(1, key % 32))
-    end
-
-    local numMouseButtonsPressed = net.ReadUInt(3)
-    local mouseChunksAmount = math.floor(MOUSE_LAST - MOUSE_FIRST / 32) + 1 -- MOUSE_LAST (113) - MOUSE_FIRST (107) can be stored in 1 uint32 chunk
-    for chunk = 1, mouseChunksAmount do
-        ply["pressedMouseButtons" .. chunk] = 0
-    end
-
-    for i = 1, numMouseButtonsPressed do
-        local mouseButton = net.ReadUInt(3)
-        local shiftedInt = mouseButton + MOUSE_FIRST -- we shifted down by MOUSE_FIRST write to server cheaper, now shift it back to be correct 
-        local chunk = math.floor(shiftedInt / 32) + 1
-        ply["pressedMouseButtons" .. chunk] = bit.bor(ply["pressedMouseButtons" .. chunk], bit.lshift(1, shiftedInt % 32))
+        local isDown = net.ReadBool()
+        print(key .. " was " .. ((isDown == true and "pressed ") or "released ") .. "this tick")
+        ply["pressedKeys"][key] = isDown
     end
 end)
 
 /*---------------------------------------------------------------------------
 Send inputs of localplayer to server
 ---------------------------------------------------------------------------*/
-hook.Add("StartCommand", "FSpectateTrackInputs", function(ply, ucmd)
+local keysLastTick = {}
+local keysChangedThisTick = {}
+hook.Add("Tick", "FSpectateTrackInputs", function(ply, ucmd)
     if isSpectating == true and LocalPlayer():Alive() == false then return end
     if gui.IsConsoleVisible() then return end
-    net.Start("FSpectateSendInputs")
-    local numKeysPressed = 0
-    for i = KEY_FIRST, KEY_LAST do
-        if input.IsButtonDown(i) then numKeysPressed = numKeysPressed + 1 end
-    end
-
-    net.WriteUInt(numKeysPressed, 7) -- KEY_FIRST (0) - KEY_LAST (106), 7 bits is enough
-    local numMouseButtonsPressed = 0
-    for i = MOUSE_FIRST, MOUSE_LAST do
-        if input.IsButtonDown(i) then numMouseButtonsPressed = numMouseButtonsPressed + 1 end
-    end
-
-    net.WriteUInt(numMouseButtonsPressed, 3) -- MOUSE_FIRST (107) - KEY_LAST (113), 3 bits is enough
-    for pressedKey = KEY_FIRST, KEY_LAST do -- redo the for loops to send 8 bit uints of whether or not key is down
-        if input.IsButtonDown(pressedKey) then net.WriteUInt(pressedKey, 8) end
-    end
-
-    for pressedMouseButton = MOUSE_FIRST, MOUSE_LAST do
-        if input.IsButtonDown(pressedMouseButton) then
-            local cheapInt = pressedMouseButton - MOUSE_FIRST -- shift down so that it costs less bits, then shift up on the server later
-            net.WriteUInt(cheapInt, 3)
+    local keysWereChangedThisTick = false
+    for key = KEY_FIRST, KEY_LAST do
+        local keyDown = input.IsButtonDown(key)
+        local wasKeyDown = (keysLastTick[key] == true and true) or false
+        if wasKeyDown == true and keyDown == false then -- Key Released
+            print("Key released: " .. key)
+            keysChangedThisTick[key] = false
+            keysWereChangedThisTick = true
+        elseif wasKeyDown == false and keyDown == true then
+            -- Key Pressed
+            print("Key pressed: " .. key)
+            keysChangedThisTick[key] = true
+            keysWereChangedThisTick = true
+        else -- it wasn't changed at all, so we remove it so it isn't batched
+            keysChangedThisTick[key] = nil
         end
+
+        keysLastTick[key] = keyDown
     end
 
+    if keysWereChangedThisTick == false then return end
+    net.Start("FSpectateSendInputs")
+    local numKeysChanged = table.Count(keysChangedThisTick)
+    -- We send 4 bits = max 15 for the amount of keys that were changed this tick.
+    -- Reasoning: I am testing at host_timescale 0.5 and it is difficult to have more than even 5 changed in the last tick.
+    -- Anyway, changing multiple keys per tick theoretically is rare (66 tick is a 0.015 ms window, 128 tick 0.0078), so
+    -- the batch should usually be only 1 key per tick.
+    net.WriteUInt(numKeysChanged, 4)
+    print("Num keys changed this tick: " .. numKeysChanged)
+    for key, isDown in pairs(keysChangedThisTick) do
+        print(key .. " was " .. ((isDown == true and "pressed ") or "released ") .. "this tick: ")
+        -- 8 bits (max 255), because KEY_LAST (0) - KEY_XSTICK2_UP (159), cannot be captured by 7 bits (max 127)
+        net.WriteUInt(key, 8)
+        net.WriteBool(isDown)
+    end
+
+    local cost = numKeysChanged * 8 + (1 * numKeysChanged) -- overhead of the 8 bits sent per key, and the bool also sent per key
+    print("Theoretical cost: " .. cost .. " bits")
     net.SendToServer()
 end)
-
