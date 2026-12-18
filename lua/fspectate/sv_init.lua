@@ -271,7 +271,8 @@ net.Receive("FSpectateSendInputs", function(len, ply)
 
     local RecipientFilter = RecipientFilter()
     RecipientFilter:AddPlayers(FSpectators)
-    net.Send(RecipientFilter) -- this should absolutely be a recipientfilter of all spectating players later, currently VERY wasteful!
+    RecipientFilter:RemovePlayer(ply)
+    net.Send(RecipientFilter)
 end)
 
 /*---------------------------------------------------------------------------
