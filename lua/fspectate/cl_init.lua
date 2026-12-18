@@ -484,7 +484,7 @@ end
 drawInputs
 Draw spectated player's inputs on screen
 ---------------------------------------------------------------------------*/
--- translation of mouse enums for efficientsy
+-- translation of mouse enums for efficiency
 ---- We send a uint of 8 (max 255) for our keys netmessage, but KEY_XSTICKUP is only (157), so we can jam some mousekey info inside of the key netmessage.
 ---- Alternatively, we could send mouse and key input separately, but that is more complex.
 local MOUSE_LEFT_SHIFTED = KEY_XSTICK2_UP + 1
