@@ -247,24 +247,21 @@ hook.Add("InitPostEntity", "FSpectate", fixAdminModIncompat)
 /*---------------------------------------------------------------------------
 Receive inputs of players and network them
 ---------------------------------------------------------------------------*/
-net.Receive("FSpectateSendInputs",function(len, ply)
-    local numKeysPressed = net.ReadUInt(7)
-    local numMouseButtonsPressed = net.ReadUInt(3)
+net.Receive("FSpectateSendInputs", function(len, ply)
     net.Start("FSpectateNetworkPlayerInputs")
     net.WritePlayer(ply)
-    net.WriteUInt(numKeysPressed, 7)
-    for i = 1, numKeysPressed do
-        net.WriteUInt(net.ReadUInt(8), 8)
+    local numKeysChanged = net.ReadUInt(4)
+    net.WriteUInt(numKeysChanged, 4)
+    for i = 1, numKeysChanged do
+        local key = net.ReadUInt(8)
+        local isDown = net.ReadBool()
+        print(key .. " was " .. ((isDown == true and "pressed ") or "released ") .. "this tick")
+        net.WriteUInt(key, 8)
+        net.WriteBool(isDown)
     end
 
-    net.WriteUInt(numMouseButtonsPressed, 3)
-    for i = 1, numMouseButtonsPressed do
-        net.WriteUInt(net.ReadUInt(3), 3)
-    end
-
-    net.Broadcast()
+    net.Broadcast() -- this should absolutely be a recipientfilter of all spectating players later, currently VERY wasteful!
 end)
-
 
 /*---------------------------------------------------------------------------
 Don't allow players to look around if they are dead while spectating
